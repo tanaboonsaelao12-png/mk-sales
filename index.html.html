@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ยอดมิ่งขวัญ">
+<meta name="theme-color" content="#09090B">
+<title>ยอดขาย มิ่งขวัญ บาร์เบอร์</title>
+<style>
+:root{--bg:#09090B;--card:#18181B;--line:#27272A;--tx:#F4F4F5;--mut:#A1A1AA;--gold:#F59E0B;--ok:#34D399;--qr:#38BDF8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Kanit","Sukhumvit Set",sans-serif;
+ padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 20px)}
+h1{font-size:18px;margin:14px 0 2px;color:var(--gold)}
+.sub{font-size:12px;color:var(--mut)}
+.bar{display:flex;gap:8px;margin:12px 0;align-items:center}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--mut);padding:8px 14px;font-size:14px}
+.seg button.on{background:var(--gold);color:#000;font-weight:700}
+input[type=date],input[type=month]{flex:1;min-width:0;background:var(--card);color:var(--tx);border:1px solid var(--line);
+ border-radius:10px;padding:8px 10px;font-size:15px;color-scheme:dark}
+.rf{background:var(--card);border:1px solid var(--line);color:var(--gold);border-radius:10px;padding:8px 12px;font-size:15px}
+.hero{background:linear-gradient(135deg,#F59E0B,#B45309);color:#000;border-radius:16px;padding:16px;margin-bottom:10px}
+.hero .l{font-size:13px;opacity:.8}.hero .v{font-size:38px;font-weight:800;line-height:1.1}
+.hero .s{font-size:12px;opacity:.8;margin-top:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.c .l{font-size:12px;color:var(--mut)}.c .v{font-size:22px;font-weight:700;margin-top:2px}
+.c .s{font-size:11px;color:var(--mut)}
+h2{font-size:14px;color:var(--gold);margin:16px 0 8px}
+.bc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.bc .t{display:flex;justify-content:space-between;font-weight:700}
+.bc .r{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.bc .r b{color:var(--tx);font-weight:600}
+.tx{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tx:last-child{border:0}.tx .m{color:var(--mut);font-size:11px}
+.pill{font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid;margin-left:6px}
+.pill.cash{color:var(--ok);border-color:var(--ok)}.pill.qr{color:var(--qr);border-color:var(--qr)}
+.empty{text-align:center;color:var(--mut);padding:30px 0}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#lock.hide{display:none}
+#dots{display:flex;gap:12px;height:16px}#dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--gold)}#dots i.f{background:var(--gold)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}
+.pad button{height:62px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:24px}
+#err{color:#F87171;font-size:13px;height:16px}
+#st{font-size:11px;color:var(--mut);text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div style="font-size:20px;color:var(--gold);font-weight:700">MINGKHWAN BARBER</div>
+  <div class="sub">ใส่ PIN เพื่อดูยอดขาย</div>
+  <div id="dots"><i></i><i></i><i></i><i></i></div>
+  <div id="err"></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<h1>ยอดขาย มิ่งขวัญ บาร์เบอร์</h1>
+<div class="sub" id="upd">กำลังโหลด…</div>
+
+<div class="bar">
+  <div class="seg"><button id="mDay" class="on">วัน</button><button id="mMon">เดือน</button></div>
+  <input type="date" id="dPick"><input type="month" id="mPick" style="display:none">
+  <button class="rf" id="rf">↻</button>
+</div>
+
+<div id="out"></div>
+<div id="st"></div>
+
+<script>
+// ===== ตั้งค่า: URL Firebase เดียวกับแอป POS =====
+const FB = "https://mingkwanbaber-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+let DATA = null, mode = 'day', pin = '';
+const $ = id => document.getElementById(id);
+const nf = n => Number(n||0).toLocaleString('th-TH');
+const today = () => new Date().toLocaleDateString('en-CA');
+$('dPick').value = today(); $('mPick').value = today().slice(0,7);
+
+// ----- PIN -----
+const pad = $('pad');
+['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{
+  const b=document.createElement('button'); b.textContent=k;
+  if(!k) b.style.visibility='hidden'; else b.onclick=()=>press(k);
+  pad.appendChild(b);
+});
+function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('f',i<pin.length));}
+function press(k){
+  $('err').textContent='';
+  if(k==='⌫') pin=pin.slice(0,-1); else if(pin.length<4) pin+=k;
+  dots();
+  if(pin.length===4) tryPin();
+}
+function tryPin(){
+  if(!DATA){ $('err').textContent='กำลังโหลดข้อมูล ลองใหม่'; pin=''; dots(); return; }
+  if(pin===String(DATA.adminPin||'1803')){
+    sessionStorage.setItem('mk_ok','1'); $('lock').classList.add('hide'); render();
+  } else { $('err').textContent='PIN ไม่ถูกต้อง'; pin=''; dots(); }
+}
+
+// ----- โหลดข้อมูล -----
+async function load(){
+  try{
+    const r = await fetch(FB+'/mingkwan_pos.json',{cache:'no-store'});
+    DATA = await r.json() || {};
+    let tx = DATA.transactions || [];
+    if(!Array.isArray(tx)) tx = Object.values(tx);
+    DATA.transactions = tx.filter(Boolean);
+    $('upd').textContent = 'อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    if(sessionStorage.getItem('mk_ok')==='1'){ $('lock').classList.add('hide'); }
+    render();
+  }catch(e){ $('upd').textContent='⚠️ โหลดไม่ได้ (ออฟไลน์?)'; }
+}
+
+const sum = a => { const amount=a.reduce((s,t)=>s+Number(t.amount||0),0), tip=a.reduce((s,t)=>s+Number(t.tip||0),0);
+  return {heads:a.length,amount,tip,total:amount+tip}; };
+
+function render(){
+  if(!DATA || $('lock').classList.contains('hide')===false) return;
+  const key = mode==='day' ? $('dPick').value : $('mPick').value;
+  const tx = DATA.transactions.filter(t => t.date && (mode==='day' ? t.date===key : t.date.startsWith(key)));
+  const all=sum(tx), cash=sum(tx.filter(t=>t.method==='cash')), qr=sum(tx.filter(t=>t.method!=='cash'));
+  const bills = new Set(tx.map(t=>t.billId||t.id)).size;
+
+  let h = `<div class="hero"><div class="l">${mode==='day'?'ยอดรับจริงวันนี้':'ยอดรับจริงเดือนนี้'}</div>
+    <div class="v">฿${nf(all.total)}</div>
+    <div class="s">${all.heads} หัว • ${bills} บิล • ค่าบริการ ฿${nf(all.amount)} + ทิป ฿${nf(all.tip)}</div></div>
+  <div class="grid">
+    <div class="c"><div class="l">💵 เงินสด</div><div class="v">฿${nf(cash.total)}</div><div class="s">${cash.heads} หัว</div></div>
+    <div class="c"><div class="l">📱 QR / โอน</div><div class="v">฿${nf(qr.total)}</div><div class="s">${qr.heads} หัว</div></div>
+  </div>`;
+
+  const barbers = DATA.barbers || [];
+  h += `<h2>แยกตามช่าง</h2>`;
+  let shopTotal = 0;
+  barbers.forEach(b=>{
+    const bt = tx.filter(t=>t.barberId===b.id); if(!bt.length) return;
+    const s = sum(bt), share = Math.round(s.amount*(b.commission/100)), shop = s.amount-share; shopTotal+=shop;
+    h += `<div class="bc"><div class="t"><span>${esc(b.name)}</span><span>฿${nf(s.total)}</span></div>
+      <div class="r"><span>${s.heads} หัว • ค่าบริการ <b>฿${nf(s.amount)}</b></span><span>ทิป <b>฿${nf(s.tip)}</b></span></div>
+      <div class="r"><span>ค่ามือ ${b.commission}% <b>฿${nf(share)}</b></span><span>ช่างได้รวม <b>฿${nf(share+s.tip)}</b></span></div>
+      <div class="r"><span>เข้าร้าน</span><b>฿${nf(shop)}</b></div></div>`;
+  });
+  if(shopTotal) h += `<div class="c" style="margin-bottom:10px"><div class="l">ยอดเข้าร้านรวม (ไม่รวมทิป)</div><div class="v">฿${nf(shopTotal)}</div></div>`;
+  if(!tx.length) h = h.replace(/<h2>แยกตามช่าง<\/h2>/,'') + `<div class="empty">ยังไม่มีรายการ</div>`;
+
+  if(tx.length){
+    const list = [...tx].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0, mode==='day'?100:30);
+    h += `<h2>รายการล่าสุด${mode==='month'?' (30 รายการ)':''}</h2><div class="c">` + list.map(t=>
+      `<div class="tx"><div><div>${esc(t.barberName||'')} • ${esc(t.items||'')}
+        <span class="pill ${t.method==='cash'?'cash':'qr'}">${t.method==='cash'?'สด':'QR'}</span></div>
+        <div class="m">${mode==='month'?esc(t.date)+' ':''}${esc(t.time||'')}${t.tip?' • ทิป ฿'+nf(t.tip):''}</div></div>
+        <b>฿${nf(Number(t.amount)+Number(t.tip||0))}</b></div>`).join('') + `</div>`;
+  }
+  $('out').innerHTML = h;
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+$('mDay').onclick=()=>{mode='day';$('mDay').classList.add('on');$('mMon').classList.remove('on');$('dPick').style.display='';$('mPick').style.display='none';render();};
+$('mMon').onclick=()=>{mode='month';$('mMon').classList.add('on');$('mDay').classList.remove('on');$('mPick').style.display='';$('dPick').style.display='none';render();};
+$('dPick').onchange=$('mPick').onchange=render;
+$('rf').onclick=load;
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); });
+load(); setInterval(load,15000);
+</script>
+</body>
+</html>
